@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Audio Similarity Finder</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app">
+
+    <!-- ── Header ── -->
+    <header>
+      <div class="logo">
+        <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+          <circle cx="14" cy="14" r="13" stroke="#1DB954" stroke-width="2"/>
+          <circle cx="14" cy="14" r="8"  stroke="#1DB954" stroke-width="1.5" stroke-dasharray="3 2"/>
+          <circle cx="14" cy="14" r="3"  fill="#1DB954"/>
+        </svg>
+        <span>SoundMatch</span>
+      </div>
+      <p class="tagline">Find 10 Spotify tracks that match your audio's mood &amp; vibe</p>
+    </header>
+
+    <!-- ── Input card ── -->
+    <main>
+      <section class="card input-card">
+
+        <!-- Tab switcher -->
+        <div class="tabs" role="tablist">
+          <button class="tab active" role="tab" aria-selected="true"  data-tab="file">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+            Upload File
+          </button>
+          <button class="tab" role="tab" aria-selected="false" data-tab="url">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+              <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+            </svg>
+            Paste URL
+          </button>
+        </div>
+
+        <!-- File upload panel -->
+        <div id="panel-file" class="panel active">
+          <div id="drop-zone" class="drop-zone" tabindex="0" role="button"
+               aria-label="Drop audio file here or click to browse">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none"
+                 stroke="#888" stroke-width="1.5" class="drop-icon">
+              <path d="M9 18V5l12-2v13"/>
+              <circle cx="6" cy="18" r="3"/>
+              <circle cx="18" cy="16" r="3"/>
+            </svg>
+            <p>Drop your audio file here</p>
+            <p class="sub">or <span class="link">browse files</span></p>
+            <p class="sub formats">WAV · MP3 · FLAC · OGG · M4A · AAC</p>
+            <input type="file" id="file-input" accept=".wav,.mp3,.flac,.ogg,.m4a,.aac,.wma"
+                   aria-hidden="true" tabindex="-1" />
+          </div>
+          <div id="file-name-display" class="file-name-display hidden"></div>
+        </div>
+
+        <!-- URL panel -->
+        <div id="panel-url" class="panel">
+          <div class="url-input-wrap">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none"
+                 stroke="#888" stroke-width="2" class="url-icon">
+              <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+              <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+            </svg>
+            <input type="url" id="url-input"
+                   placeholder="https://open.spotify.com/track/… or https://youtu.be/…"
+                   aria-label="Spotify or YouTube URL" />
+          </div>
+          <div class="url-chips">
+            <span class="chip spotify">Spotify track</span>
+            <span class="chip youtube">YouTube video</span>
+          </div>
+        </div>
+
+        <!-- Action button -->
+        <button id="find-btn" class="btn-primary" disabled>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"/>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          Find Similar Tracks
+        </button>
+
+      </section>
+
+      <!-- ── Loading ── -->
+      <section id="loading" class="card loading hidden" aria-live="polite">
+        <div class="spinner"></div>
+        <p id="loading-msg">Analysing audio…</p>
+      </section>
+
+      <!-- ── Error ── -->
+      <section id="error-box" class="card error-box hidden" role="alert"></section>
+
+      <!-- ── Results ── -->
+      <section id="results" class="hidden">
+
+        <!-- Source track (when input was a Spotify URL) -->
+        <div id="source-track" class="card source-track hidden">
+          <h3>Input track</h3>
+          <div id="source-track-inner"></div>
+        </div>
+
+        <!-- Audio features radar -->
+        <div id="features-card" class="card features-card hidden">
+          <h3>Detected audio profile</h3>
+          <div class="feature-bars" id="feature-bars"></div>
+        </div>
+
+        <!-- Recommendations -->
+        <div id="recs-card" class="card">
+          <div class="recs-header">
+            <h2>Similar Tracks on Spotify</h2>
+            <span id="recs-count" class="badge"></span>
+          </div>
+          <div id="track-list" class="track-list"></div>
+        </div>
+
+      </section>
+    </main>
+
+    <footer>
+      <p>Powered by <a href="https://developer.spotify.com" target="_blank" rel="noopener">Spotify API</a>
+         &amp; <a href="https://librosa.org" target="_blank" rel="noopener">librosa</a></p>
+    </footer>
+
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

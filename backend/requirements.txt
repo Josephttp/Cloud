@@ -1,0 +1,21 @@
+# Web framework
+fastapi>=0.111.0
+uvicorn[standard]>=0.29.0
+python-multipart>=0.0.9
+
+# Audio analysis
+librosa>=0.10.2
+soundfile>=0.12.1
+numpy>=1.26.0
+
+# Spotify
+spotipy>=2.24.0
+
+# YouTube download
+yt-dlp>=2024.5.1
+
+# Config
+python-dotenv>=1.0.1
+
+# Pydantic (bundled with FastAPI but pin for safety)
+pydantic>=2.7.0
