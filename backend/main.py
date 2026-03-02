@@ -15,14 +15,15 @@ import logging
 import os
 import shutil
 import tempfile
+import urllib.parse
 from pathlib import Path
 
 from dotenv import load_dotenv
 load_dotenv()
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -33,7 +34,7 @@ from spotify_client import (
     get_spotify_track_features,
     get_track_info,
 )
-from youtube_handler import download_audio, is_youtube_url
+from youtube_handler import download_audio, download_mp3, is_youtube_url
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -164,6 +165,77 @@ async def analyze_url(body: URLRequest):
                 shutil.rmtree(tmp_audio.parent, ignore_errors=True)
 
     raise HTTPException(400, "URL must be a Spotify track URL or a YouTube video URL.")
+
+
+# ---------------------------------------------------------------------------
+# Download endpoint
+# ---------------------------------------------------------------------------
+
+class DownloadRequest(BaseModel):
+    input: str  # YouTube URL, Spotify URL, or "Artist Song" free text
+
+
+@app.post("/api/download")
+async def download_track(body: DownloadRequest, background_tasks: BackgroundTasks):
+    """
+    Download a track as an MP3 file.
+
+    Accepts:
+    - YouTube URL  → download directly
+    - Spotify URL  → resolve track info, search YouTube, download
+    - Free text    → search YouTube (e.g. "Nirvana Smells Like Teen Spirit")
+    """
+    raw = body.input.strip()
+    if not raw:
+        raise HTTPException(400, "Input must not be empty.")
+
+    search_query: str
+
+    # --- Spotify URL → extract track name + artist ---
+    track_id = extract_spotify_track_id(raw)
+    if track_id:
+        logger.info("Spotify URL for download: %s", track_id)
+        try:
+            info = get_track_info(track_id)
+            artist = info["artists"][0] if info.get("artists") else ""
+            search_query = f"{artist} {info['name']}"
+        except Exception as exc:
+            logger.exception("Failed to resolve Spotify URL")
+            raise HTTPException(500, f"Could not resolve Spotify track: {exc}") from exc
+
+    # --- YouTube URL → pass through directly ---
+    elif is_youtube_url(raw):
+        search_query = raw
+
+    # --- Anything else → treat as a search query ---
+    else:
+        search_query = raw
+
+    try:
+        mp3_path, filename = download_mp3(search_query)
+    except RuntimeError as exc:
+        logger.exception("MP3 download failed")
+        raise HTTPException(500, str(exc)) from exc
+
+    # Clean up the temp directory after FastAPI sends the file
+    tmp_dir = mp3_path.parent
+    background_tasks.add_task(shutil.rmtree, str(tmp_dir), True)
+
+    # RFC 5987 encoded filename for Content-Disposition
+    encoded_name = urllib.parse.quote(filename, safe="")
+    headers = {
+        "Content-Disposition": (
+            f"attachment; filename=\"{filename}\"; "
+            f"filename*=UTF-8''{encoded_name}"
+        )
+    }
+
+    return FileResponse(
+        path=str(mp3_path),
+        media_type="audio/mpeg",
+        filename=filename,
+        headers=headers,
+    )
 
 
 # ---------------------------------------------------------------------------

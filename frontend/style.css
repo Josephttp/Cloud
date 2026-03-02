@@ -199,6 +199,62 @@ header {
 
 .chip.spotify { background: rgba(29,185,84,.15); color: var(--green); }
 .chip.youtube { background: rgba(255,0,0,.12); color: #ff4444; }
+.chip.search  { background: rgba(100,149,237,.15); color: #6495ed; }
+
+/* ─── Download panel ─────────────────────────────────────────────────── */
+.dl-input-wrap {
+  position: relative;
+  margin-bottom: .75rem;
+}
+
+.dl-icon {
+  position: absolute;
+  left: .85rem;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+#dl-input {
+  width: 100%;
+  padding: .75rem 1rem .75rem 2.6rem;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: .9rem;
+  transition: border-color var(--transition);
+}
+
+#dl-input::placeholder { color: var(--text-muted); }
+#dl-input:focus { outline: none; border-color: var(--green); }
+
+.dl-status {
+  margin-top: 1rem;
+  padding: .75rem 1rem;
+  border-radius: 8px;
+  font-size: .875rem;
+  line-height: 1.5;
+}
+
+.dl-status--loading {
+  background: rgba(29,185,84,.08);
+  border: 1px solid rgba(29,185,84,.25);
+  color: var(--green);
+}
+
+.dl-status--success {
+  background: rgba(29,185,84,.12);
+  border: 1px solid rgba(29,185,84,.35);
+  color: #1ed760;
+  word-break: break-all;
+}
+
+.dl-status--error {
+  background: rgba(231,76,60,.08);
+  border: 1px solid rgba(231,76,60,.3);
+  color: var(--red);
+}
 
 /* ─── Primary button ─────────────────────────────────────────────────── */
 .btn-primary {

@@ -25,6 +25,8 @@ const dropZone      = document.getElementById('drop-zone');
 const fileInput     = document.getElementById('file-input');
 const fileDisplay   = document.getElementById('file-name-display');
 const urlInput      = document.getElementById('url-input');
+const dlInput       = document.getElementById('dl-input');
+const dlStatus      = document.getElementById('dl-status');
 const findBtn       = document.getElementById('find-btn');
 const loadingEl     = document.getElementById('loading');
 const loadingMsg    = document.getElementById('loading-msg');
@@ -44,6 +46,12 @@ let activeTab     = 'file';
 let currentAudio  = null;   // HTMLAudioElement for preview
 
 // ── Tab switching ───────────────────────────────────────────────────────────
+const BTN_LABELS = {
+  file:     ['<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>', 'Find Similar Tracks'],
+  url:      ['<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>', 'Find Similar Tracks'],
+  download: ['<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>', 'Download MP3'],
+};
+
 tabBtns.forEach(btn => {
   btn.addEventListener('click', () => {
     const target = btn.dataset.tab;
@@ -55,6 +63,12 @@ tabBtns.forEach(btn => {
     panels.forEach(p => {
       p.classList.toggle('active', p.id === `panel-${target}`);
     });
+    const [icon, label] = BTN_LABELS[target] || BTN_LABELS.file;
+    findBtn.innerHTML = `${icon} ${label}`;
+    // Reset dl status when leaving download tab
+    if (target !== 'download') {
+      dlStatus.classList.add('hidden');
+    }
     updateFindBtn();
   });
 });
@@ -102,6 +116,12 @@ urlInput.addEventListener('keydown', e => {
   if (e.key === 'Enter') findBtn.click();
 });
 
+// ── Download input ──────────────────────────────────────────────────────────
+dlInput.addEventListener('input', () => { clearError(); updateFindBtn(); });
+dlInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter') findBtn.click();
+});
+
 function isValidUrl(str) {
   return str.startsWith('http://') || str.startsWith('https://');
 }
@@ -110,20 +130,25 @@ function isValidUrl(str) {
 function updateFindBtn() {
   if (activeTab === 'file') {
     findBtn.disabled = !selectedFile;
-  } else {
+  } else if (activeTab === 'url') {
     findBtn.disabled = !isValidUrl(urlInput.value.trim());
+  } else if (activeTab === 'download') {
+    findBtn.disabled = dlInput.value.trim().length === 0;
   }
 }
 
 // ── Submit ──────────────────────────────────────────────────────────────────
 findBtn.addEventListener('click', async () => {
   clearError();
-  hideResults();
 
   if (activeTab === 'file' && selectedFile) {
+    hideResults();
     await analyzeFile(selectedFile);
   } else if (activeTab === 'url') {
+    hideResults();
     await analyzeUrl(urlInput.value.trim());
+  } else if (activeTab === 'download') {
+    await downloadMp3(dlInput.value.trim());
   }
 });
 
@@ -173,6 +198,57 @@ async function analyzeUrl(url) {
     hideLoading();
     showError(err.message);
   }
+}
+
+async function downloadMp3(input) {
+  setDlStatus('loading', 'Searching and downloading… this can take up to a minute.');
+  findBtn.disabled = true;
+
+  try {
+    const res = await fetch(`${API_BASE}/api/download`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ input }),
+    });
+
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.detail || `Server error ${res.status}`);
+    }
+
+    // Derive filename from Content-Disposition or fallback
+    const cd = res.headers.get('Content-Disposition') || '';
+    let filename = 'download.mp3';
+    const utf8Match = cd.match(/filename\*=UTF-8''([^;]+)/i);
+    const plainMatch = cd.match(/filename="?([^";]+)"?/i);
+    if (utf8Match) {
+      filename = decodeURIComponent(utf8Match[1]);
+    } else if (plainMatch) {
+      filename = plainMatch[1];
+    }
+
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+
+    setDlStatus('success', `Downloaded: ${filename}`);
+  } catch (err) {
+    setDlStatus('error', err.message);
+  } finally {
+    updateFindBtn();
+  }
+}
+
+function setDlStatus(type, msg) {
+  dlStatus.className = `dl-status dl-status--${type}`;
+  dlStatus.textContent = msg;
+  dlStatus.classList.remove('hidden');
 }
 
 // ── Render ──────────────────────────────────────────────────────────────────
